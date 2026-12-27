@@ -2,7 +2,7 @@
 
 RESTful API untuk manajemen cuti karyawan yang dibangun dengan **Laravel 12 (PHP 8.2+)** dan **PostgreSQL 15+/18**, menerapkan **Clean Architecture (Layered Pattern)**, autentikasi hibrida (**Laravel Sanctum** + **Laravel Socialite OAuth 2.0**), **RBAC**, *soft reservation* kuota, *pessimistic locking* anti-*deadlock*, *private file streaming*, dan *audit trail*.
 
-> **Published Postman Documentation:** `[TEMPEL_LINK_POSTMAN_DOCS_DI_SINI]`  
+> **Published Postman Documentation:** [https://documenter.getpostman.com/view/54412404/2sBYPzWB6J](https://documenter.getpostman.com/view/54412404/2sBYPzWB6J)  
 > File spesifikasi siap import tersedia di [`openapi.yaml`](./openapi.yaml).
 
 ---
