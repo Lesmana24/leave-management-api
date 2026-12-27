@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\DTO\LeaveRequestFilterDTO;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListLeaveRequestsRequest;
 use App\Http\Requests\StoreLeaveRequest;
 use App\Http\Resources\LeaveAuditLogResource;
 use App\Http\Resources\LeaveQuotaResource;
@@ -47,15 +47,9 @@ class LeaveRequestController extends Controller
         );
     }
 
-    public function myRequests(Request $request): JsonResponse
+    public function myRequests(ListLeaveRequestsRequest $request): JsonResponse
     {
-        $filter = new LeaveRequestFilterDTO(
-            status: $request->filled('status') ? (string) $request->query('status') : null,
-            year: $request->filled('year') ? (int) $request->query('year') : null,
-            perPage: max(1, min(100, (int) $request->query('per_page', 15))),
-        );
-
-        $paginator = $this->leaveRequestService->listOwn($request->user(), $filter);
+        $paginator = $this->leaveRequestService->listOwn($request->user(), $request->toDTO());
 
         return ApiResponse::paginated(
             paginator: $paginator,
