@@ -152,7 +152,7 @@ class OAuthService
 
         $emailVerified = match ($provider) {
             'google' => (bool) ($raw['email_verified'] ?? $raw['verified_email'] ?? false),
-            'github' => (bool) ($raw['verified'] ?? true),
+            'github' => (bool) ($raw['verified'] ?? false),
             default => false,
         };
 
