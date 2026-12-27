@@ -5,17 +5,19 @@ info:
   description: |
     RESTful API untuk sistem manajemen cuti karyawan (Laravel 12 + PostgreSQL 18 + Sanctum + Socialite OAuth 2.0).
     Seluruh endpoint menggunakan JSON envelope standar (`success`, `message`, `data`, `meta` / `error_code`, `errors`).
+externalDocs:
+  description: Published Postman Documentation
+  url: https://documenter.getpostman.com/view/54412404/2sBYPzWB6J
 servers:
-  - url: http://localhost:8000/api/v1
+  - url: http://127.0.0.1:8000/api/v1
     description: Local Development Server
 
 tags:
-  - name: Health
-  - name: Auth
-  - name: OAuth
-  - name: Leave Quota
-  - name: Leave Requests (Employee)
-  - name: Admin Leave Approval
+  - name: health
+  - name: auth
+  - name: me
+  - name: leave-requests
+  - name: admin
 
 components:
   securitySchemes:
@@ -73,13 +75,16 @@ components:
           example: 12
         used_days:
           type: integer
-          example: 3
+          example: 0
         pending_days:
           type: integer
-          example: 2
+          example: 0
         available_days:
           type: integer
-          example: 7
+          example: 12
+        updated_at:
+          type: string
+          format: date-time
 
     LeaveRequest:
       type: object
@@ -104,16 +109,6 @@ components:
           example: 3
         reason:
           type: string
-        status:
-          type: string
-          enum: [pending, approved, rejected]
-        review_note:
-          type: string
-          nullable: true
-        reviewed_at:
-          type: string
-          format: date-time
-          nullable: true
         attachment:
           type: object
           properties:
@@ -125,20 +120,40 @@ components:
               type: integer
             download_url:
               type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        review_note:
+          type: string
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 
 paths:
   /health:
     get:
-      tags: [Health]
+      tags: [health]
       summary: Health check
+      description: Endpoint pemeriksaan kesehatan (health check). Mengembalikan 200 jika API berjalan. Tidak memerlukan autentikasi.
       responses:
         '200':
           description: API healthy
 
   /auth/register:
     post:
-      tags: [Auth]
+      tags: [auth]
       summary: Register employee account (role always forced to employee)
+      description: |
+        Mendaftarkan akun karyawan baru dan menerbitkan token Bearer Sanctum. Role selalu dipaksa menjadi employee, apa pun yang dikirim klien.
+        Body request (JSON, semua wajib): name (string), email (string, format email), password (string, minimal 8 karakter), password_confirmation (string, harus sama dengan password).
       requestBody:
         required: true
         content:
@@ -163,14 +178,17 @@ paths:
                   example: password123
       responses:
         '201':
-          description: Registered and Sanctum token issued
+          description: Success
         '422':
-          description: Validation error
+          description: Validation Error
 
   /auth/login:
     post:
-      tags: [Auth]
+      tags: [auth]
       summary: Conventional login (email & password)
+      description: |
+        Login konvensional dengan email dan password. Mengembalikan token Bearer Sanctum untuk dipakai pada header Authorization.
+        Body request (JSON, semua wajib): email (string, format email), password (string).
       requestBody:
         required: true
         content:
@@ -182,20 +200,23 @@ paths:
                 email:
                   type: string
                   format: email
-                  example: employee@example.com
+                  example: admin@example.com
                 password:
                   type: string
                   example: password123
       responses:
         '200':
-          description: Login success
+          description: Success / Login Admin
         '401':
           description: Invalid credentials
+        '422':
+          description: Validation Error
 
   /auth/oauth/{provider}/redirect:
     get:
-      tags: [OAuth]
+      tags: [auth]
       summary: Get OAuth 2.0 authorization URL (Google or GitHub)
+      description: Mengembalikan URL otorisasi OAuth 2.0 untuk provider yang dipilih. Parameter path provider (google atau github). Tidak memerlukan autentikasi.
       parameters:
         - name: provider
           in: path
@@ -205,14 +226,16 @@ paths:
             enum: [google, github]
       responses:
         '200':
-          description: Authorization URL returned
+          description: Authorization URL generated (GitHub / Google)
         '422':
           description: Unsupported provider
 
   /auth/oauth/{provider}/callback:
     get:
-      tags: [OAuth]
+      tags: [auth]
       summary: OAuth 2.0 stateless callback (auto-register or account linking)
+      description: |
+        Callback OAuth 2.0 stateless. Menukar code dari provider menjadi data pengguna, lalu mendaftarkan akun baru atau menautkan ke akun yang sudah ada, dan mengembalikan token Sanctum.
       parameters:
         - name: provider
           in: path
@@ -229,12 +252,13 @@ paths:
         '200':
           description: Authenticated and Sanctum token issued
         '422':
-          description: OAuth error
+          description: OAuth Error
 
   /auth/me:
     get:
-      tags: [Auth]
+      tags: [auth]
       summary: Get authenticated user profile
+      description: Mengembalikan profil pengguna yang sedang terautentikasi. Memerlukan token Bearer.
       security:
         - BearerAuth: []
       responses:
@@ -245,18 +269,22 @@ paths:
 
   /auth/logout:
     post:
-      tags: [Auth]
+      tags: [auth]
       summary: Revoke current Sanctum Bearer token
+      description: Mencabut (revoke) token Bearer Sanctum yang dipakai pada panggilan ini. Memerlukan token Bearer.
       security:
         - BearerAuth: []
       responses:
         '200':
-          description: Logged out
+          description: Logged Out
+        '401':
+          description: Unauthenticated
 
   /me/leave-quota:
     get:
-      tags: [Leave Quota]
+      tags: [me]
       summary: Get current user's annual leave quota summary
+      description: Mengembalikan ringkasan kuota cuti tahunan milik pengguna saat ini.
       security:
         - BearerAuth: []
       parameters:
@@ -268,11 +296,16 @@ paths:
       responses:
         '200':
           description: Quota retrieved
+        '401':
+          description: Unauthenticated
 
   /leave-requests:
     post:
-      tags: [Leave Requests (Employee)]
+      tags: [leave-requests]
       summary: Submit a new leave request (multipart/form-data)
+      description: |
+        Mengajukan permohonan cuti baru dengan multipart/form-data. Permohonan dibuat dengan status pending dan kuota langsung dicadangkan.
+        Memerlukan token Bearer milik karyawan.
       security:
         - BearerAuth: []
       requestBody:
@@ -286,11 +319,11 @@ paths:
                 start_date:
                   type: string
                   format: date
-                  example: '2026-12-28'
+                  example: '2026-12-31'
                 end_date:
                   type: string
                   format: date
-                  example: '2026-12-30'
+                  example: '2026-12-31'
                 reason:
                   type: string
                   example: Acara keluarga
@@ -301,16 +334,17 @@ paths:
         '201':
           description: Created with pending status and quota reserved
         '403':
-          description: Admin cannot submit via employee endpoint
+          description: Forbidden For Admin Submit Via Employee Endpoint
         '409':
-          description: Overlapping dates
+          description: Overlapping Dates
         '422':
-          description: Validation error, weekend-only, cross-year, or quota exceeded
+          description: Validation Error / Weekend-only / Cross-year / Quota exceeded
 
   /leave-requests/my:
     get:
-      tags: [Leave Requests (Employee)]
+      tags: [leave-requests]
       summary: List own leave requests
+      description: Menampilkan daftar permohonan cuti milik pengguna saat ini, dengan paginasi.
       security:
         - BearerAuth: []
       parameters:
@@ -330,12 +364,15 @@ paths:
             default: 15
       responses:
         '200':
-          description: Paginated leave requests
+          description: List own leave requests
+        '401':
+          description: Unauthenticated
 
   /leave-requests/{id}:
     get:
-      tags: [Leave Requests (Employee)]
+      tags: [leave-requests]
       summary: Get leave request detail (owner or admin)
+      description: Mengembalikan detail satu permohonan cuti. Hanya dapat diakses oleh pemilik atau admin.
       security:
         - BearerAuth: []
       parameters:
@@ -355,8 +392,9 @@ paths:
 
   /leave-requests/{id}/attachment:
     get:
-      tags: [Leave Requests (Employee)]
+      tags: [leave-requests]
       summary: Stream private attachment file (owner or admin)
+      description: Mengalirkan (stream) file lampiran privat dari permohonan cuti. Hanya dapat diakses oleh pemilik atau admin.
       security:
         - BearerAuth: []
       parameters:
@@ -376,8 +414,9 @@ paths:
 
   /leave-requests/{id}/audit-logs:
     get:
-      tags: [Leave Requests (Employee)]
+      tags: [leave-requests]
       summary: Get audit trail for a leave request (owner or admin)
+      description: Mengembalikan jejak audit (audit trail) dari satu permohonan cuti. Hanya dapat diakses oleh pemilik atau admin.
       security:
         - BearerAuth: []
       parameters:
@@ -392,11 +431,14 @@ paths:
           description: Audit logs retrieved
         '403':
           description: Forbidden (anti-IDOR)
+        '404':
+          description: Not found
 
   /admin/leave-requests:
     get:
-      tags: [Admin Leave Approval]
+      tags: [admin]
       summary: List all leave requests with filters (admin only)
+      description: Menampilkan seluruh permohonan cuti dengan filter dan paginasi. Khusus admin.
       security:
         - BearerAuth: []
       parameters:
@@ -425,14 +467,15 @@ paths:
             default: 15
       responses:
         '200':
-          description: Paginated list
+          description: List all leave requests with filters (admin only)
         '403':
           description: Forbidden
 
   /admin/leave-requests/{id}/approve:
     patch:
-      tags: [Admin Leave Approval]
+      tags: [admin]
       summary: Approve pending leave request (admin only)
+      description: Menyetujui permohonan cuti yang berstatus pending. Khusus admin. review_note bersifat opsional.
       security:
         - BearerAuth: []
       parameters:
@@ -455,13 +498,18 @@ paths:
       responses:
         '200':
           description: Approved
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
         '409':
           description: Invalid status transition (not pending)
 
   /admin/leave-requests/{id}/reject:
     patch:
-      tags: [Admin Leave Approval]
+      tags: [admin]
       summary: Reject pending leave request (admin only, review_note required)
+      description: Menolak permohonan cuti yang berstatus pending. Khusus admin. review_note wajib diisi.
       security:
         - BearerAuth: []
       parameters:
@@ -481,10 +529,14 @@ paths:
               properties:
                 review_note:
                   type: string
-                  example: Tanggal berbenturan dengan jadwal release.
+                  example: Sisa Hari Cuti sudah dicairkan.
       responses:
         '200':
           description: Rejected and pending quota released
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
         '409':
           description: Invalid status transition (not pending)
         '422':
