@@ -30,6 +30,13 @@ class EloquentLeaveRequestRepository implements LeaveRequestRepositoryInterface
             ->find($id);
     }
 
+    public function findLockTarget(string $id): ?LeaveRequest
+    {
+        return LeaveRequest::query()
+            ->select(['id', 'user_id', 'quota_year'])
+            ->find($id);
+    }
+
     public function findByIdForUpdate(string $id): ?LeaveRequest
     {
         return LeaveRequest::query()

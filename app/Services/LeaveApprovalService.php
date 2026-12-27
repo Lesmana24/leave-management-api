@@ -57,7 +57,8 @@ class LeaveApprovalService
         AuditAction $action,
         ?string $reviewNote,
     ): LeaveRequest {
-        $snapshot = $this->leaveRequests->findById($leaveRequestId);
+        // Lightweight lookup (no eager-loading) to determine lock keys before transaction.
+        $snapshot = $this->leaveRequests->findLockTarget($leaveRequestId);
 
         if ($snapshot === null) {
             throw (new ModelNotFoundException)->setModel(LeaveRequest::class, [$leaveRequestId]);

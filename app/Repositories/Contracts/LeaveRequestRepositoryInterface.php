@@ -13,6 +13,8 @@ interface LeaveRequestRepositoryInterface
 
     public function findById(string $id): ?LeaveRequest;
 
+    public function findLockTarget(string $id): ?LeaveRequest;
+
     public function findByIdForUpdate(string $id): ?LeaveRequest;
 
     public function hasOverlappingRequest(string $userId, CarbonImmutable $startDate, CarbonImmutable $endDate): bool;
